@@ -126,7 +126,10 @@ async function liveXs(fromISO) {
 }
 /* Three steps so the screen is never empty or grey: 1) last night's saved numbers (one quick read), 2) live test from
    Shopify, 3) today's cross-sell orders. Each step redraws; a failure in a later step keeps what is already on screen. */
-const META_Q = '{ currentAppInstallation { id ab: metafield(namespace: "okb", key: "ab") { jsonValue } odoo: metafield(namespace: "okb", key: "odoo") { jsonValue updatedAt } online: metafield(namespace: "okb", key: "online") { jsonValue } goal: metafield(namespace: "okb", key: "goal") { value updatedAt } } }';
+const META_Q = '{ currentAppInstallation { id ab: metafield(namespace: "okb", key: "ab") { jsonValue } odoo: metafield(namespace: "okb", key: "odoo") { jsonValue updatedAt } online: metafield(namespace: "okb", key: "online") { jsonValue updatedAt } goal: metafield(namespace: "okb", key: "goal") { value updatedAt } } }';
+const SHOP_Q = '{ shop { sOdoo: metafield(namespace: "okb_app", key: "odoo") { jsonValue updatedAt } sOnline: metafield(namespace: "okb_app", key: "online") { jsonValue updatedAt } } }';
+/* since 29 Nov the job saves on the shop (okb_app, org key); older saves sit on the app (okb): use the newer */
+const newer = (a, b) => !a ? b : !b ? a : (a.updatedAt > b.updatedAt ? a : b);
 async function sessionsFor(A) {
   return Promise.all([
     SQ(`FROM sessions SHOW sessions, sessions_with_cart_additions, sessions_that_reached_checkout, sessions_that_completed_checkout GROUP BY rollout_treatment_id SINCE ${A.start} UNTIL ${A.until}`),
@@ -142,7 +145,8 @@ async function load() {
   if (loading) return; loading = true;
   document.querySelectorAll('.livepill').forEach((x) => x.textContent = 'Updating…');
   try {
-    const m = (await AQ(META_Q)).currentAppInstallation;
+    const [q0, q1] = await Promise.all([AQ(META_Q), AQ(SHOP_Q).catch((e) => { console.warn('shop fields not read', e); return null; })]), m = q0.currentAppInstallation;
+    m.odoo = newer(m.odoo, q1?.shop?.sOdoo); m.online = newer(m.online, q1?.shop?.sOnline);
     const base = { owner: m.id, odoo: m.odoo, online: m.online, goal: m.goal, ses: last?.sh?.ses || [], dly: last?.sh?.dly || [], xs: last?.sh?.xs || null, A: last?.sh?.A || m.ab?.jsonValue };
     const d = { sh: base }; if (m.odoo?.jsonValue) { d.odoo = m.odoo.jsonValue; d.odoo_at = m.odoo.updatedAt; }
     if (!last) paint(d);                                                     /* step 1: instant */
