@@ -519,8 +519,7 @@ function pgAB(d, app) {
 }
 // ponytail: daily chart is Egypt-only because a desktop bot flood (US/BR/CO etc., 0 add to carts) started 22 Nov and halves every rate
   /* what changed in the Test group during the test, so a jump on a chart has its reason next to it */
-const CHANGES = { '2026-11-24': ['New cart footer: returns + reviews (Test only)', 'From about 19:00: Test’s cart footer became total, Checkout, a green “Free 30-day returns” line and a small line with the 4.3 rating (1,290+ reviews) and Cash on delivery. Same evening the cart add-ons stopped re-offering what was just added. Control kept the old footer.'],
-  '2026-11-29': ['Product page matched to Control', 'From about 18:46: Test’s product page made identical to Control’s (category pill, rating with avatars, returns line, colour row, sizes, delivery rows, Google reviews). The only product-page difference left is the Odoo picks, shown in place of “You may also like”. The cart footer still differs.'] };
+const CHANGES = { '2026-11-24': ['New cart footer: returns + reviews (Test only)', 'From about 19:00: Test’s cart footer became total, Checkout, a green “Free 30-day returns” line and a small line with the 4.3 rating (1,290+ reviews) and Cash on delivery. Same evening the cart add-ons stopped re-offering what was just added. Control kept the old footer.'] };
 const DMS = { atc: ['Add to cart %', 'sessions_with_cart_additions', 'sessions'], chk: ['Reached checkout %', 'sessions_that_reached_checkout', 'sessions'], cvr: ['Conversion rate %', 'sessions_that_completed_checkout', 'sessions'], c2o: ['Cart → order %', 'sessions_that_completed_checkout', 'sessions_with_cart_additions'] };
 
 /* ---------- Shops vs online (Odoo) ---------- */
