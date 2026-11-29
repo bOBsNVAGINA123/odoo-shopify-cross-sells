@@ -57,14 +57,16 @@ function xsAgg(S, from) {
   const cd = (iso) => new Date(Date.parse(iso) + 2 * 3600e3).toISOString().slice(0, 10), cut = S.xs?.from || '9999';
   const lines = [...(O?.lines || []).filter((l) => cd(l[1]) >= from && l[1] < cut), ...(S.xs?.lines || []).filter((l) => l[1] >= cut && cd(l[1]) >= from)];
   const ordSrc = {};
-  for (const l of lines) { add(l[6], 'units', l[4]); add(l[6], 'rev', l[5]); daily[cd(l[1])] = (daily[cd(l[1])] || 0) + l[5]; (ordSrc[l[6]] ||= new Set()).add(l[0]); }
+  const g4 = O?.ga4_at || O?.at || '0000', g4old = Date.now() - Date.parse(g4) > 8 * 3600e3;
+  for (const l of lines) { add(l[6], 'units', l[4]); add(l[6], 'rev', l[5]); if (l[1] <= g4) { P[l[6]].revG = (P[l[6]].revG || 0) + l[5]; P[l[6]].unitsG = (P[l[6]].unitsG || 0) + l[4]; } daily[cd(l[1])] = (daily[cd(l[1])] || 0) + l[5]; (ordSrc[l[6]] ||= new Set()).add(l[0]); }
   for (const s in ordSrc) P[s].orders = ordSrc[s].size;
   const X = { views: 0, clicks: 0, adds: 0, orders: 0, units: 0, rev: 0 }; for (const x of Object.values(P)) for (const k in X) X[k] += x[k];
   X.orders = new Set(lines.map((l) => l[0])).size;   /* an order with two placements counts once */
+  X.revG = Object.values(P).reduce((a, x) => a + (x.revG || 0), 0); X.unitsG = Object.values(P).reduce((a, x) => a + (x.unitsG || 0), 0);
   /* GA4 visits: all / saw a tile / added one. GA4 cannot split visits by test group, so B's visits = half of all (50/50 test). */
   const V = (O?.visits || []).filter((v) => v.d >= from && v.d <= t).reduce((a, v) => ({ all: a.all + v.all, seen: a.seen + v.seen, added: a.added + v.added }), { all: 0, seen: 0, added: 0 });
   const byO = {}; for (const l of lines) (byO[l[6]] ||= new Set()).add(l[0]); for (const s in P) P[s].ord = byO[s]?.size ?? P[s].orders;
-  return { P, X, V, daily, lines, ga4_at: O?.ga4_at || O?.at, liveToday: !!S.xs };
+  return { P, X, V, daily, lines, ga4_at: O?.ga4_at || O?.at, g4old, liveToday: !!S.xs };
 }
 const fromOf = (S) => S.A?.rollout ? S.A.start : (S.online?.jsonValue?.start || today());
 
@@ -90,12 +92,13 @@ function barChart(id, labels, vals, fmt) {
 
 /* ---------- Overview ---------- */
 function pgOverview(d, app) {
-  const S = d.sh || {}, g = groupsOf(S), from = fromOf(S), { P, X, V, daily, ga4_at } = xsAgg(S, from);
+  const S = d.sh || {}, g = groupsOf(S), from = fromOf(S), { P, X, V, daily, ga4_at, g4old } = xsAgg(S, from);
   const T = g?.T, srcs = Object.keys(P).sort((a, b) => P[b].rev - P[a].rev || P[b].views - P[a].views);
   const ab = g?.running ? abSummary(g, S) : null;
   let h = header('Odoo Cross Sells', `Add-ons picked from Odoo baskets · since the test started ${dshort(from)} · shown to the Test group only`, `<s-button onclick="exportOnline()">Export</s-button>`) + nav();
-  h += `<div class="g4">${tile('Cross-sell revenue', egp(X.rev), T ? `${pct(X.rev, T.rev)} of B’s revenue (${egp(T.rev)})` : '')}${tile('Attach rate', T ? pct(X.orders, T.orders) : '–', T ? `B orders that include a cross-sell item: ${num(X.orders)} of ${num(T.orders)}` : '')}${tile('Items sold from tiles', num(X.units), T ? `${pct(X.units, T.units)} of B’s ${num(T.units)} items` : '')}${tile('Revenue per 1,000 tiles seen', X.views ? egp(X.rev / X.views * 1000) : '–', `${num(X.views)} tiles seen`)}</div>`;
-  h += `<div class="g4">${tile('Visits that saw a tile', V.all ? pct(V.seen, V.all / 2) : '–', V.all ? `${num(V.seen)} of ≈${num(V.all / 2)} B visits (GA4)` : 'GA4 visits arrive with the next refresh')}${tile('Click rate', pct(X.clicks, X.views), `tiles clicked ÷ tiles seen: ${num(X.clicks)} of ${num(X.views)}`)}${tile('Take rate', pct(X.adds, X.views, 2), `tiles added to cart ÷ tiles seen: ${num(X.adds)} of ${num(X.views)}`)}${tile('Added → bought', pct(X.units, X.adds), `${num(X.units)} of ${num(X.adds)} added items were bought`)}</div>`;
+  if (g4old) h += `<div class="warnb">Sales below are live. Tiles seen, clicks and adds stopped updating on ${tstamp(ga4_at)} (the GitHub job that reads GA4 is blocked), so rates that divide by them only count sales up to that time.</div>`;
+  h += `<div class="g4">${tile('Cross-sell revenue', egp(X.rev), T ? `${pct(X.rev, T.rev)} of B’s revenue (${egp(T.rev)})` : '')}${tile('Attach rate', T ? pct(X.orders, T.orders) : '–', T ? `B orders that include a cross-sell item: ${num(X.orders)} of ${num(T.orders)}` : '')}${tile('Items sold from tiles', num(X.units), T ? `${pct(X.units, T.units)} of B’s ${num(T.units)} items` : '')}${tile('Revenue per 1,000 tiles seen', X.views ? egp(X.revG / X.views * 1000) : '–', `${num(X.views)} tiles seen${g4old ? ', sales to the same date' : ''}`)}</div>`;
+  h += `<div class="g4">${tile('Visits that saw a tile', V.all ? pct(V.seen, V.all / 2) : '–', V.all ? `${num(V.seen)} of ≈${num(V.all / 2)} B visits (GA4)` : 'GA4 visits arrive with the next refresh')}${tile('Click rate', pct(X.clicks, X.views), `tiles clicked ÷ tiles seen: ${num(X.clicks)} of ${num(X.views)}`)}${tile('Take rate', pct(X.adds, X.views, 2), `tiles added to cart ÷ tiles seen: ${num(X.adds)} of ${num(X.views)}`)}${tile('Added → bought', pct(X.unitsG, X.adds), `${num(X.unitsG)} of ${num(X.adds)} added items were bought${g4old ? ', to the same date' : ''}`)}</div>`;
   if (ab) h += card('A/B test', `<div class="abs"><div><div class="row"><b>${esc(ab.name)}</b> <s-badge tone="info">Running</s-badge> <s-badge>${ab.verdict}</s-badge></div>
       <div class="ts">Day ${ab.day} of ${ab.of} · ${num(ab.sessions)} visitors · goal: ${ab.goal}</div>
       <div class="g3 mt">${tile('Improvement', chg(ab.up))}${tile('Confidence B is better', ab.win, 'call it at 95%')}${tile('Orders so far', `${num(ab.orders)}`, ab.need)}</div>${trustBar(trust(S.goal?.value && GOALS[S.goal.value] ? S.goal.value : 'rps', g), ab.goal)}</div>
@@ -117,7 +120,7 @@ function placeTable(P, X, T) {
   if (!srcs.length) return empty('Nothing recorded yet.');
   const H = (t, n) => `<th class="${n ? 'n' : ''}">${t}</th>`;
   return `<div class="tw"><table class="pt"><thead><tr>${H('Placement')}${H('Seen', 1)}${H('% of tiles seen', 1)}${H('Click rate', 1)}${H('Take rate', 1)}${H('Orders', 1)}${H('Attach rate', 1)}${H('Revenue', 1)}${H('% of cross-sell revenue', 1)}${H('Per 1,000 seen', 1)}</tr></thead><tbody>` +
-    srcs.map((s) => { const x = P[s]; return `<tr onclick="drill('${s}')"><td><b>${esc(PLACE[s]?.[0] || s)}</b> <span class="chev">›</span><div class="ts">${esc(PLACE[s]?.[1] || '')}</div></td><td class="n">${num(x.views)}</td><td class="n">${pct(x.views, X.views)}</td><td class="n">${pct(x.clicks, x.views)}</td><td class="n">${pct(x.adds, x.views, 2)}</td><td class="n">${num(x.ord)}</td><td class="n">${T ? pct(x.ord, T.orders) : '–'}</td><td class="n">${egp(x.rev)}</td><td class="n"><div class="share"><i style="width:${X.rev ? 100 * x.rev / X.rev : 0}%"></i></div>${pct(x.rev, X.rev)}</td><td class="n">${x.views ? egp(x.rev / x.views * 1000) : '–'}</td></tr>`; }).join('') +
+    srcs.map((s) => { const x = P[s]; return `<tr onclick="drill('${s}')"><td><b>${esc(PLACE[s]?.[0] || s)}</b> <span class="chev">›</span><div class="ts">${esc(PLACE[s]?.[1] || '')}</div></td><td class="n">${num(x.views)}</td><td class="n">${pct(x.views, X.views)}</td><td class="n">${pct(x.clicks, x.views)}</td><td class="n">${pct(x.adds, x.views, 2)}</td><td class="n">${num(x.ord)}</td><td class="n">${T ? pct(x.ord, T.orders) : '–'}</td><td class="n">${egp(x.rev)}</td><td class="n"><div class="share"><i style="width:${X.rev ? 100 * x.rev / X.rev : 0}%"></i></div>${pct(x.rev, X.rev)}</td><td class="n">${x.views ? egp((x.revG || 0) / x.views * 1000) : '–'}</td></tr>`; }).join('') +
     `<tr class="tot"><td><b>All placements</b></td><td class="n">${num(X.views)}</td><td class="n">100%</td><td class="n">${pct(X.clicks, X.views)}</td><td class="n">${pct(X.adds, X.views, 2)}</td><td class="n">${num(X.orders)}</td><td class="n">${T ? pct(X.orders, T.orders) : '–'}</td><td class="n">${egp(X.rev)}</td><td class="n">100%</td><td class="n">${X.views ? egp(X.rev / X.views * 1000) : '–'}</td></tr></tbody></table></div>
     <div class="ts mt">Take rate = added to cart ÷ tiles seen · Attach rate = share of B orders with an item from this placement</div>`;
 }
