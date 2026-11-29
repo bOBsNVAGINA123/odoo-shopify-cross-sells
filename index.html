@@ -408,7 +408,7 @@ function trust(k, g) {
   else if (c.pBeat >= 95 || c.pBeat <= 5) { days = minDays; why = minDays ? 'confident already; wait for 2 full weeks of data' : 'ready to call'; }
   else if (n.need === Infinity || !perDay) { days = Infinity; why = 'no difference yet to confirm'; }
   else { days = Math.max(minDays, Math.ceil(Math.max(0, n.need - n.have) / perDay)); why = `at today’s gap and ${num(perDay)} orders a day`; }
-  const conf = c ? Math.max(c.pBeat, 100 - c.pBeat) : null, lead = c ? (c.pBeat >= 50 ? 'B' : 'A') : null;
+  const conf = c ? Math.max(c.pBeat, 100 - c.pBeat) : null, lead = c ? (c.pBeat >= 50 ? 'Test' : 'Control') : null;
   /* smallest lift the test can still confirm by its end date, at today's pace (the spread shrinks with more orders) */
   let mde = null; if (c && perDay) { const have = g.C.orders + g.T.orders, atEnd = have + perDay * Math.max(0, leftTest), se = Math.sqrt(val(k, g.T).se ** 2 + val(k, g.C).se ** 2) * Math.sqrt(have / atEnd); mde = 2.8 * se / val(k, g.C).v * 100; }
   if (days === Infinity || days > leftTest) why = mde ? `by 21 Dec it can only confirm a lift of ${mde.toFixed(0)}% or more; today’s gap is ${Math.abs(c.up).toFixed(1)}%` : why;
