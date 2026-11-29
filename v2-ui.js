@@ -52,13 +52,15 @@ function xsAgg(S, from) {
   const add = (src, k, v) => { (P[src] ||= { views: 0, clicks: 0, adds: 0, orders: 0, units: 0, rev: 0 })[k] += v || 0; };
   for (const r of (O?.rows || [])) if (r.d >= from && r.d <= t) {
     add(r.src, 'views', r.views); add(r.src, 'clicks', r.clicks); add(r.src, 'adds', r.adds);
-    if (r.d < t) { add(r.src, 'orders', r.orders); add(r.src, 'units', r.units); add(r.src, 'rev', r.rev); daily[r.d] = (daily[r.d] || 0) + r.rev; } }
-  for (const [src, x] of Object.entries(S.xs?.by || {})) { add(src, 'orders', x.orders); add(src, 'units', x.units); add(src, 'rev', x.rev); daily[t] = (daily[t] || 0) + x.rev; }
+  }
+  /* sales come only from order lines tagged _okb: saved by the job up to its last run, read live from Shopify after it */
+  const cd = (iso) => new Date(Date.parse(iso) + 2 * 3600e3).toISOString().slice(0, 10), cut = S.xs?.from || '9999';
+  const lines = [...(O?.lines || []).filter((l) => cd(l[1]) >= from && l[1] < cut), ...(S.xs?.lines || []).filter((l) => l[1] >= cut && cd(l[1]) >= from)];
+  const ordSrc = {};
+  for (const l of lines) { add(l[6], 'units', l[4]); add(l[6], 'rev', l[5]); daily[cd(l[1])] = (daily[cd(l[1])] || 0) + l[5]; (ordSrc[l[6]] ||= new Set()).add(l[0]); }
+  for (const s in ordSrc) P[s].orders = ordSrc[s].size;
   const X = { views: 0, clicks: 0, adds: 0, orders: 0, units: 0, rev: 0 }; for (const x of Object.values(P)) for (const k in X) X[k] += x[k];
-  /* order count across placements: an order with two placements counts once */
-  const cd = (iso) => new Date(Date.parse(iso) + 2 * 3600e3).toISOString().slice(0, 10);
-  const lines = [...(O?.lines || []).filter((l) => cd(l[1]) >= from && cd(l[1]) < t), ...(S.xs?.lines || []).filter((l) => cd(l[1]) >= t)];
-  X.orders = new Set(lines.map((l) => l[0])).size || X.orders;
+  X.orders = new Set(lines.map((l) => l[0])).size;   /* an order with two placements counts once */
   /* GA4 visits: all / saw a tile / added one. GA4 cannot split visits by test group, so B's visits = half of all (50/50 test). */
   const V = (O?.visits || []).filter((v) => v.d >= from && v.d <= t).reduce((a, v) => ({ all: a.all + v.all, seen: a.seen + v.seen, added: a.added + v.added }), { all: 0, seen: 0, added: 0 });
   const byO = {}; for (const l of lines) (byO[l[6]] ||= new Set()).add(l[0]); for (const s in P) P[s].ord = byO[s]?.size ?? P[s].orders;
