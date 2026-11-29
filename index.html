@@ -519,8 +519,7 @@ function pgAB(d, app) {
 }
 // ponytail: daily chart is Egypt-only because a desktop bot flood (US/BR/CO etc., 0 add to carts) started 22 Nov and halves every rate
   /* what changed in the Test group during the test, so a jump on a chart has its reason next to it */
-const CHANGES = { '2026-11-24': ['Cart changed (Test only)', 'From 19:00: new cart footer (free 30-day returns + reviews line) and the cart add-ons stopped re-offering what was just added'],
-  '2026-11-29': ['Picks refreshed', 'Recommendations recalculated again after 3 days paused (27–28 Nov showed 26 Nov picks)'] };
+const CHANGES = { '2026-11-24': ['New cart footer: returns + reviews (Test only)', 'From about 19:00: Test’s cart footer became total, Checkout, a green “Free 30-day returns” line and a small line with the 4.3 rating (1,290+ reviews) and Cash on delivery. Same evening the cart add-ons stopped re-offering what was just added. Control kept the old footer.'] };
 const DMS = { atc: ['Add to cart %', 'sessions_with_cart_additions', 'sessions'], chk: ['Reached checkout %', 'sessions_that_reached_checkout', 'sessions'], cvr: ['Conversion rate %', 'sessions_that_completed_checkout', 'sessions'], c2o: ['Cart → order %', 'sessions_that_completed_checkout', 'sessions_with_cart_additions'] };
 
 /* ---------- Shops vs online (Odoo) ---------- */
