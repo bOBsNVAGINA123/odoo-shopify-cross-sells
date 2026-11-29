@@ -401,7 +401,7 @@ function needFor(k, g) {      /* orders still needed to confirm a difference of 
    days left = time until a gap this size would reach 95% (80% of the time), never before 2 full weeks of data. */
 function trust(k, g) {
   const A = g.A, c = cmp(k, g.T, g.C), n = needFor(k, g), t0 = Date.parse(A.start), now = Date.parse(today());
-  const day = Math.max(1, Math.round((now - t0) / 864e5) + 1), end = Date.parse('2026-12-21'), leftTest = Math.round((end - now) / 864e5);
+  const day = Math.max(1, Math.round((now - t0) / 864e5) + 1), end = Date.parse('2026-12-27'), leftTest = Math.round((end - now) / 864e5);
   const perDay = (g.C.orders + g.T.orders) / day, minDays = Math.max(0, 14 - day);
   let days = null, why = '';
   if (!c) { days = Math.max(minDays, perDay ? Math.ceil((60 - g.C.orders - g.T.orders) / perDay) : 0); why = 'needs 30 orders a side first'; }
@@ -411,12 +411,12 @@ function trust(k, g) {
   const conf = c ? Math.max(c.pBeat, 100 - c.pBeat) : null, lead = c ? (c.pBeat >= 50 ? 'Test' : 'Control') : null;
   /* smallest lift the test can still confirm by its end date, at today's pace (the spread shrinks with more orders) */
   let mde = null; if (c && perDay) { const have = g.C.orders + g.T.orders, atEnd = have + perDay * Math.max(0, leftTest), se = Math.sqrt(val(k, g.T).se ** 2 + val(k, g.C).se ** 2) * Math.sqrt(have / atEnd); mde = 2.8 * se / val(k, g.C).v * 100; }
-  if (days === Infinity || days > leftTest) why = mde ? `by 21 Dec it can only confirm a lift of ${mde.toFixed(0)}% or more; today’s gap is ${Math.abs(c.up).toFixed(1)}%` : why;
+  if (days === Infinity || days > leftTest) why = mde ? `by 27 Dec it can only confirm a lift of ${mde.toFixed(0)}% or more; today’s gap is ${Math.abs(c.up).toFixed(1)}%` : why;
   const when = days === Infinity || days > leftTest ? `more than the ${leftTest} days the test has left` : days === 0 ? 'now' : `about ${days} day${days > 1 ? 's' : ''} (${new Date(now + days * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})`;
   const have = g.C.orders + g.T.orders, atEnd = Math.round(have + perDay * Math.max(0, leftTest));
   const ordersTxt = !c ? `${num(have)} orders so far; a first reading needs 30 a side (${num(g.C.orders)} and ${num(g.T.orders)} now)`
     : n.need === Infinity ? `${num(have)} orders so far; no gap yet, so no number of orders confirms it`
-    : `≈ ${num(n.need)} orders needed to trust today’s gap · ${num(have)} so far · ≈ ${num(atEnd)} by 21 Dec`;
+    : `≈ ${num(n.need)} orders needed to trust today’s gap · ${num(have)} so far · ≈ ${num(atEnd)} by 27 Dec`;
   return { c, conf, lead, days, when, why, day, ordersTxt };
 }
 const trustBar = (t, lab) => `<div class="trust"><div><div class="ts">Confidence ${t.lead ? `${t.lead} is better` : ''} · ${lab}</div><div class="tv">${t.conf == null ? '–' : t.conf.toFixed(0) + '%'} <span class="of">of 95% needed</span></div>
@@ -434,15 +434,15 @@ function pgAB(d, app) {
   const S = d.sh || {}, g = groupsOf(S);
   if (!g) { app.innerHTML = `<div class="wrap">${header('A/B test', '')}${nav()}${card('', empty(loading ? 'Loading the test from Shopify…' : 'No test numbers yet.'))}</div>`; return; }
   const { A, C, T, running } = g, goal = S.goal?.value && GOALS[S.goal.value] ? S.goal.value : 'rps', k = metric && GOALS[metric] ? metric : goal;
-  const arms = running ? [[C, 'Control', 'no cross sells', 'Live theme, no cross sells'], [T, 'Test', 'with cross sells', 'Basket builders theme']] : [[C, 'A', 'All shoppers', 'No test running']];
+  const arms = running ? [[C, 'Control', 'no cross sells', 'Live theme: same design as Test, no cross sells'], [T, 'Test', 'with cross sells', 'Basket builders theme']] : [[C, 'A', 'All shoppers', 'No test running']];
   const c = running ? cmp(k, T, C) : null, n = running ? needFor(k, g) : null;
   const day = Math.max(1, Math.round((Date.parse(today()) - Date.parse(A.start)) / 864e5) + 1), perDay = (C.orders + (T?.orders || 0)) / day;
   const status = running ? (A.rollout.status === 'ACTIVE' ? '<s-badge tone="info">Running</s-badge>' : `<s-badge>${esc(A.rollout.status.toLowerCase())}</s-badge>`) : '<s-badge>Not running</s-badge>';
   const verdict = !c ? '<s-badge>Collecting data</s-badge>' : c.lo > 0 ? '<s-badge tone="success">Test is winning</s-badge>' : c.hi < 0 ? '<s-badge tone="critical">Test is losing</s-badge>' : '<s-badge tone="warning">Too early to call</s-badge>';
-  let h = header(`Cross sells vs none ${status} ${verdict}`, `${fdate(A.start)} – 21 Dec 2026 · 50% / 50% · Cairo time · ${liveNote(A)}`, `<s-button onclick="load()">Refresh</s-button><s-button onclick="exportAB()">Export</s-button>`) + nav();
+  let h = header(`Cross sells vs none ${status} ${verdict}`, `${fdate(A.start)} – 27 Dec 2026 · 50% / 50% · Cairo time · ${liveNote(A)}`, `<s-button onclick="load()">Refresh</s-button><s-button onclick="exportAB()">Export</s-button>`) + nav();
   /* variant cards */
   if (running) h += `<div class="g2">${arms.map(([x, L, name, sub], i) => `<section class="card var"><div class="row"><span class="vdot" style="background:${i ? PINK : PURPLE}"></span><b>${L} (${name}) – ${x.split}%</b><span class="sp"></span>${c && (i ? c.lo > 0 : c.hi < 0) ? '<s-badge tone="success">Winner</s-badge>' : ''}</div><div class="ts">${sub}</div>
-      <ul class="sees">${i ? '<li>3 picks under Add to cart, in the shopper’s size</li><li>Best-seller tabs on the product page</li><li>Add-ons in the cart drawer</li><li>Closest in-stock match when a size is sold out</li>' : '<li>Today’s live site, unchanged</li><li>No add-on tiles anywhere</li>'}</ul></section>`).join('')}</div>`;
+      <ul class="sees">${i ? '<li>3 picks under Add to cart, in the shopper’s size</li><li>Best-seller tabs on the product page</li><li>Add-ons in the cart drawer</li><li>Closest in-stock match when a size is sold out</li>' : '<li>Same product page, cart and design as Test</li><li>No Odoo picks, best-seller tabs, sold-out match or cart add-ons</li><li>Shopify’s own “You may also like” where Test shows the picks</li>'}</ul></section>`).join('')}</div>`;
   /* analytics header + 4 tiles */
   const opts = Object.entries(GOALS).map(([kk, gg]) => `<option value="${kk}" ${kk === k ? 'selected' : ''}>${gg.lab}${kk === goal ? ' (test goal)' : ''}</option>`).join('');
   h += `<div class="ah"><h2>Analytics</h2><span class="sp"></span>${k !== goal && running ? `<s-button variant="tertiary" onclick="setGoal('${k}')">Make this the test goal</s-button>` : ''}<select class="sel" onchange="metric=this.value;show(last)">${opts}</select></div>`;
