@@ -477,12 +477,13 @@ function pgAB(d, app) {
     barChart('m' + i, arms.map(([, L, name]) => `${L} ${name}`), vs.map((v) => v ? v.v : 0), fmt); });
   const days_ = [...new Set((S.dly || []).map((r) => r.day))].sort();
   // writes each day's % on the point: the higher of the two arms above, the lower below, so they don't overlap
-  const pctLabels = { id: 'pct', afterDatasetsDraw(ch) { const x = ch.ctx; x.save(); x.font = '600 11px system-ui'; x.textAlign = 'center';
-    ch.data.datasets.forEach((ds, di) => { x.fillStyle = ds.borderColor; ch.getDatasetMeta(di).data.forEach((p, k) => { const v = ds.data[k]; const o = ch.data.datasets[1 - di]?.data[k]; if (v != null) x.fillText(v.toFixed(2) + '%', p.x, p.y + (o == null || v >= o ? -8 : 16)); }); }); x.restore(); } };
+  /* side-by-side bars per day (A purple, B pink), each bar's % written on top */
+  const pctLabels = { id: 'pct', afterDatasetsDraw(ch) { const x = ch.ctx; x.save(); x.font = '600 10px system-ui'; x.textAlign = 'center'; x.fillStyle = '#303030';
+    ch.data.datasets.forEach((ds, di) => { ch.getDatasetMeta(di).data.forEach((b, k) => { const v = ds.data[k]; if (v != null) x.fillText(v.toFixed(1) + '%', b.x, b.y - 4); }); }); x.restore(); } };
   Object.entries(DMS).forEach(([k, [, num_, den_]]) => {
     const series = (id) => days_.map((dd) => { const r = S.dly.find((x) => x.day === dd && String(x.rollout_treatment_id) === id); return r && +r[den_] ? +(100 * r[num_] / r[den_]) : null; });
-    charts.push(new Chart(document.getElementById('d_' + k), { type: 'line', plugins: [pctLabels], data: { labels: days_.map(dshort), datasets: arms.map(([x, L, name], i) => ({ label: `${L} ${name}`, data: series(x.id), borderColor: i ? PINK : PURPLE, backgroundColor: i ? PINK : PURPLE, tension: .3, spanGaps: true, pointRadius: 3 })) },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { top: 18, bottom: 6, left: 18, right: 18 } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true } }, tooltip: { callbacks: { label: (cc) => `${cc.dataset.label}: ${cc.parsed.y.toFixed(2)}%` } } }, scales: { x: { grid: { display: false } }, y: { grace: '15%', ticks: { callback: (v) => (+v).toFixed(1) + '%', maxTicksLimit: 4 } } } } })); });
+    charts.push(new Chart(document.getElementById('d_' + k), { type: 'bar', plugins: [pctLabels], data: { labels: days_.map(dshort), datasets: arms.map(([x, L, name], i) => ({ label: `${L} ${name}`, data: series(x.id), backgroundColor: i ? PINK : PURPLE, borderRadius: 3, categoryPercentage: 0.8, barPercentage: 0.9 })) },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { top: 18, bottom: 6, left: 18, right: 18 } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true } }, tooltip: { callbacks: { label: (cc) => `${cc.dataset.label}: ${cc.parsed.y.toFixed(2)}%` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grace: '18%', ticks: { callback: (v) => (+v).toFixed(1) + '%', maxTicksLimit: 4 } } } } })); });
 }
 // ponytail: daily chart is Egypt-only because a desktop bot flood (US/BR/CO etc., 0 add to carts) started 22 Nov and halves every rate
 const DMS = { atc: ['Add to cart %', 'sessions_with_cart_additions', 'sessions'], chk: ['Reached checkout %', 'sessions_that_reached_checkout', 'sessions'], cvr: ['Conversion rate %', 'sessions_that_completed_checkout', 'sessions'], c2o: ['Cart → order %', 'sessions_that_completed_checkout', 'sessions_with_cart_additions'] };
